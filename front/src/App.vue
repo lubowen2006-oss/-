@@ -1,10 +1,15 @@
+<script setup>
+import { RouterView } from 'vue-router'
+</script>
+
 <template>
-  <div class="placeholder">企业后台管理系统</div>
+  <RouterView />
 </template>
 
 <style>
-.placeholder {
-  padding: 80px;
+#app {
+  width: 100%;
+  height: 100vh;
   font-family: 'Noto Sans SC', sans-serif;
 }
 </style>
