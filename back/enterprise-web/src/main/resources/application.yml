@@ -1,0 +1,111 @@
+server:
+  port: 8432
+
+app:
+  upload:
+    path: ${user.dir}/uploads
+    base-url: http://localhost:8432
+    allowed-types: jpg,jpeg,png,gif,webp
+  # WO-06：MinIO 对象存储（新上传图片落 bucket；仅后端内网访问，不暴露 9000/9001）
+  storage:
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+      # 交付版不写默认密钥；启动前用 .env 注入
+      access-key: ${MINIO_ACCESS_KEY:}
+      # 禁止写入日志/报告；启动前用 .env 注入
+      secret-key: ${MINIO_SECRET_KEY:}
+      bucket: ${MINIO_BUCKET:enterprise-uploads}
+      region: ${MINIO_REGION:us-east-1}
+    # WO-12：阿里云 OSS（私有 Bucket，仅后端代理读取；只承载报销凭证）
+    # 严禁在此写入任何 AccessKey；凭证由 OssCredentialsLoader 运行期加载
+    oss:
+      endpoint: ${OSS_ENDPOINT:https://oss-cn-beijing.aliyuncs.com}
+      bucket: ${OSS_BUCKET:wangyanshi}
+      credentials-file: ${OSS_CREDENTIALS_FILE:../../_runtime/oss/credentials.txt}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 5000
+      max-object-size: 5242880
+  security:
+    jwt:
+      # 交付版不写默认 JWT 密钥；启动前用 .env 注入（长度 >= 32 字节）
+      secret: ${JWT_SECRET:}
+      expiration-hours: 8
+
+spring:
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+  datasource:
+    url: jdbc:mysql://localhost:3306/enterprise_admin?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    # 交付版不写默认数据库密码；启动前用 .env 注入
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  # WO-05：Redis（密码不落配置，云上用 REDIS_PASSWORD；超时 <= 2s，故障时快速回退）
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 2s
+      connect-timeout: 2s
+      lettuce:
+        shutdown-timeout: 100ms
+    # WO-08：MongoDB 访问日志；生产用 MONGODB_URI 覆盖（可带认证库/密码），禁止把 URI 打进日志
+    mongodb:
+      uri: "${MONGODB_URI:mongodb://127.0.0.1:27017/enterprise_logs?connectTimeoutMS=2000&serverSelectionTimeoutMS=2000&socketTimeoutMS=3000}"
+      auto-index-creation: false
+  # WO-07：RabbitMQ（审批事件异步审计）；生产用环境变量覆盖 guest/guest
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:}
+    password: ${RABBITMQ_PASSWORD:}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    connection-timeout: 3s
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 2
+          initial-interval: 500ms
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+logging:
+  level:
+    com.enterprise: debug
+    com.enterprise.mapper: debug
+    # 登录/用户查询的 SQL 参数含密码，禁止 DEBUG 打印；其他 Mapper 仍输出 SQL
+    com.enterprise.mapper.SysUserMapper: info
+    # WO-07：审计表 payload 含完整事件，禁止 SQL 参数 DEBUG 落盘
+    com.enterprise.mapper.SysAuditEventMapper: info
+    org.springframework: info
+    # WO-05：Redis 断连时 Lettuce 自身只保留 WARN，避免 ERROR 污染 error.log
+    io.lettuce.core: warn
+    # WO-08：MongoDB 驱动只保留 WARN，避免连接串/认证信息以 INFO 进入日志
+    org.mongodb.driver: warn
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
