@@ -6,7 +6,11 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
 import router from './router'
+import { clearLegacySession } from './utils/authSession'
 import './style.css'
+
+// 登录态已改为按标签页存 sessionStorage，启动时清掉旧版共享的 localStorage 会话
+clearLegacySession()
 
 const app = createApp(App)
 const pinia = createPinia()
