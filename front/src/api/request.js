@@ -1,13 +1,13 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '../router'
+import { getToken, clearSession } from '../utils/authSession'
 
 /** 避免多个 401 并发触发重复跳转 */
 let handlingUnauthorized = false
 
 function clearAuthSession() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('userInfo')
+  clearSession()
   import('../stores/user').then(({ useUserStore }) => {
     useUserStore().logout()
   })
@@ -25,7 +25,7 @@ const request = axios.create({
 // 请求拦截器
 request.interceptors.request.use(
   config => {
-    const token = localStorage.getItem('token')
+    const token = getToken()
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`
     }

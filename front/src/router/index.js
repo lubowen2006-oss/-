@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { APP_NAME } from '../constants/brand'
+import { getToken, getUserInfo } from '../utils/authSession'
 
 // 路由配置
 const routes = [
@@ -177,17 +178,6 @@ const router = createRouter({
   routes
 })
 
-function getStoredUserInfo() {
-  try {
-    const raw = localStorage.getItem('userInfo')
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    localStorage.removeItem('userInfo')
-    localStorage.removeItem('token')
-    return {}
-  }
-}
-
 // 路由守卫
 router.beforeEach((to, from, next) => {
   // 设置页面标题
@@ -196,8 +186,8 @@ router.beforeEach((to, from, next) => {
     : APP_NAME.employee
   document.title = `${to.meta.title || appName} - ${appName}`
 
-  const token = localStorage.getItem('token')
-  const userInfo = getStoredUserInfo()
+  const token = getToken()
+  const userInfo = getUserInfo()
 
   if (to.path === '/login' || to.path === '/register') {
     // 如果已登录，跳转到对应角色首页
