@@ -8,6 +8,7 @@ import {
   normalizeDate,
   isSameMonth
 } from '../utils/date'
+import { getUserInfo } from '../utils/authSession'
 
 export const useEmployeeStore = defineStore('employee', () => {
   // ========== 部门数据 ==========
@@ -188,7 +189,7 @@ export const useEmployeeStore = defineStore('employee', () => {
 
   async function ensureEmployeesLoaded() {
     try {
-      const { role } = JSON.parse(localStorage.getItem('userInfo') || '{}')
+      const { role } = getUserInfo()
       if (role !== 'admin') return
     } catch {
       return
@@ -254,7 +255,7 @@ export const useEmployeeStore = defineStore('employee', () => {
     const res = await request.put(`/leave/approve/${leaveId}`, {
       status,
       approverComment: comment || '',
-      approverId: JSON.parse(localStorage.getItem('userInfo') || '{}').id || 1
+      approverId: getUserInfo().id || 1
     })
     await fetchLeaveRecords()
     return res
@@ -430,7 +431,7 @@ export const useEmployeeStore = defineStore('employee', () => {
     const res = await request.put(`/reimbursement/approve/${recordId}`, {
       status,
       approverComment: comment || '',
-      approverId: JSON.parse(localStorage.getItem('userInfo') || '{}').id || 1
+      approverId: getUserInfo().id || 1
     })
     await fetchReimbursementRecords()
     return res

@@ -2,28 +2,18 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import request from '../api/request'
 import { useEmployeeStore } from './employee'
-
-function loadStoredUserInfo() {
-  try {
-    const raw = localStorage.getItem('userInfo')
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return {}
-    // 兼容 WO-10B 之前的旧缓存：没有 permissions 视为空数组
-    if (!Array.isArray(parsed.permissions)) {
-      parsed.permissions = []
-    }
-    return parsed
-  } catch {
-    localStorage.removeItem('userInfo')
-    return {}
-  }
-}
+import {
+  getToken,
+  getUserInfo,
+  saveSession,
+  saveUserInfo,
+  clearSession
+} from '../utils/authSession'
 
 export const useUserStore = defineStore('user', () => {
-  // 用户信息
-  const userInfo = ref(loadStoredUserInfo())
-  const token = ref(localStorage.getItem('token') || '')
+  // 用户信息（当前标签页独立会话）
+  const userInfo = ref(getUserInfo())
+  const token = ref(getToken())
 
   // 计算属性
   const isLoggedIn = computed(() => !!token.value)
@@ -45,8 +35,7 @@ export const useUserStore = defineStore('user', () => {
         const { token: authToken, user, permissions: userPermissions = [] } = res.data
         token.value = authToken
         userInfo.value = { ...user, permissions: Array.isArray(userPermissions) ? userPermissions : [] }
-        localStorage.setItem('token', authToken)
-        localStorage.setItem('userInfo', JSON.stringify(userInfo.value))
+        saveSession(authToken, userInfo.value)
         return { success: true, user: userInfo.value }
       }
       throw new Error(res.message || '登录失败')
@@ -59,8 +48,7 @@ export const useUserStore = defineStore('user', () => {
   function logout() {
     token.value = ''
     userInfo.value = {}
-    localStorage.removeItem('token')
-    localStorage.removeItem('userInfo')
+    clearSession()
     try {
       useEmployeeStore().reset()
     } catch {
@@ -75,7 +63,7 @@ export const useUserStore = defineStore('user', () => {
       merged.permissions = Array.isArray(userInfo.value?.permissions) ? userInfo.value.permissions : []
     }
     userInfo.value = merged
-    localStorage.setItem('userInfo', JSON.stringify(userInfo.value))
+    saveUserInfo(userInfo.value)
   }
 
   // API注册
